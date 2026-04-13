@@ -1,0 +1,10 @@
+[package]
+name = "long-lsp"
+version = "0.1.0"
+edition = "2021"
+description = "龙语言 Language Server Protocol 实现"
+
+[dependencies]
+longc = { path = "../longc" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

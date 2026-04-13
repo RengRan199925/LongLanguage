@@ -1,0 +1,45 @@
+// 龙界面.布局 — 布局引擎封装
+// 提供垂直/水平布局、内边距、间距、对齐等便捷函数
+//
+// 布局计算由C运行时在每帧渲染前自动执行
+// 龙语言层只需设置布局属性
+
+模块 龙界面
+
+引入 龙界面.核心
+
+// ============ 布局设置便捷函数 ============
+
+公开 函数 设为垂直布局(ctrl: 控件) {
+    lui_widget_set_layout(ctrl.__应用, ctrl.ID, 1)
+}
+
+公开 函数 设为水平布局(ctrl: 控件) {
+    lui_widget_set_layout(ctrl.__应用, ctrl.ID, 2)
+}
+
+公开 函数 设为居中对齐(ctrl: 控件) {
+    lui_widget_set_align(ctrl.__应用, ctrl.ID, 1)
+}
+
+公开 函数 设为居左对齐(ctrl: 控件) {
+    lui_widget_set_align(ctrl.__应用, ctrl.ID, 0)
+}
+
+公开 函数 设为居右对齐(ctrl: 控件) {
+    lui_widget_set_align(ctrl.__应用, ctrl.ID, 2)
+}
+
+公开 函数 设为拉伸对齐(ctrl: 控件) {
+    lui_widget_set_align(ctrl.__应用, ctrl.ID, 3)
+}
+
+// ============ 统一内边距 ============
+
+公开 函数 设置统一内边距(ctrl: 控件, 值: 小数) {
+    lui_widget_set_padding(ctrl.__应用, ctrl.ID, 值, 值, 值, 值)
+}
+
+公开 函数 设置水平垂直内边距(ctrl: 控件, 水平: 小数, 垂直: 小数) {
+    lui_widget_set_padding(ctrl.__应用, ctrl.ID, 垂直, 水平, 垂直, 水平)
+}

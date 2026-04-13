@@ -1,0 +1,340 @@
+// 标准库.HTTP — 完整 HTTP 客户端
+// 基于 WinHTTP (winhttp.dll) 实现
+// 支持: HTTP/HTTPS、GET/POST/PUT/DELETE、自定义头、Cookie/Session
+//
+// 用法:
+//   引入 标准库.HTTP
+//
+//   // 简单请求 — 返回结构体
+//   变量 响应 = HTTP获取("http://example.com/")
+//   输出行("状态码: " + 转文字(响应.状态码))
+//   输出行("正文: " + 响应.正文)
+//
+//   // Session 会话 — 自动保持 Cookie
+//   变量 会话 = 创建会话()
+//   变量 r1 = 会话请求(会话, "GET", "http://api.com/login", "", "")
+//   变量 r2 = 会话请求(会话, "GET", "http://api.com/dashboard", "", "")
+//   关闭会话(会话)
+
+外部 "winhttp.dll" {
+    函数 WinHttpOpen(代理: 指针, 访问类型: 无符号整数32, 代理名: 指针, 排除: 指针, 标志: 无符号整数32) -> 指针
+    函数 WinHttpConnect(会话: 指针, 服务器: 指针, 端口: 无符号整数16, 保留: 无符号整数32) -> 指针
+    函数 WinHttpOpenRequest(连接: 指针, 方法: 指针, 路径: 指针, 版本: 指针, 引用: 指针, 接受: 指针, 标志: 无符号整数32) -> 指针
+    函数 WinHttpSendRequest(请求: 指针, 头部: 指针, 头长: 无符号整数32, 正文: 指针, 正文长: 无符号整数32, 总长: 无符号整数32, 上下文: 无符号整数64) -> 整数
+    函数 WinHttpReceiveResponse(请求: 指针, 保留: 指针) -> 整数
+    函数 WinHttpQueryDataAvailable(请求: 指针, 可用字节: 指针) -> 整数
+    函数 WinHttpReadData(请求: 指针, 缓冲: 指针, 读取数: 无符号整数32, 已读: 指针) -> 整数
+    函数 WinHttpCloseHandle(句柄: 指针) -> 整数
+    函数 WinHttpAddRequestHeaders(请求: 指针, 头部: 指针, 长度: 无符号整数32, 修改器: 无符号整数32) -> 整数
+    函数 WinHttpQueryHeaders(请求: 指针, 信息级别: 无符号整数32, 名称: 指针, 缓冲: 指针, 缓冲长: 指针, 索引: 指针) -> 整数
+}
+
+外部 "kernel32.dll" {
+    函数 VirtualAlloc(地址: 指针, 大小: 无符号整数64, 类型: 无符号整数32, 保护: 无符号整数32) -> 指针
+    函数 VirtualFree(地址: 指针, 大小: 无符号整数64, 类型: 无符号整数32) -> 整数
+}
+
+// ===== 常量 =====
+
+常量 WINHTTP_FLAG_SECURE = 8388608
+常量 WINHTTP_ADDREQ_FLAG_ADD = 536870912
+常量 WINHTTP_QUERY_STATUS_CODE = 19
+常量 WINHTTP_QUERY_RAW_HEADERS_CRLF = 21
+常量 WINHTTP_QUERY_FLAG_NUMBER = 536870912
+常量 WINHTTP_HEADER_NAME_BY_INDEX = 0
+常量 WINHTTP_NO_HEADER_INDEX = 0
+
+// ===== 响应结构体 =====
+
+结构 HTTP响应 {
+    状态码: 整数
+    头部: 字符串
+    正文: 字符串
+}
+
+// ===== Session 会话结构体 =====
+
+结构 HTTP会话 {
+    会话句柄: 指针
+    默认头部: 字符串
+}
+
+// ===== URL 解析 =====
+
+函数 __是HTTPS(url: 字符串) -> 整数 {
+    如果 字符串长度(url) < 8 { 返回 0 }
+    如果 __long_str_char_at(url, 4) == 115 {
+        如果 __long_str_char_at(url, 5) == 58 { 返回 1 }
+    }
+    返回 0
+}
+
+函数 __协议偏移(url: 字符串) -> 整数 {
+    如果 __是HTTPS(url) == 1 { 返回 8 }
+    返回 7
+}
+
+函数 __提取主机(url: 字符串) -> 字符串 {
+    变量 开始 = __协议偏移(url)
+    变量 长度 = 字符串长度(url)
+    变量 结束 = 长度
+    变量 i = 开始
+    当 i < 长度 {
+        变量 ch = __long_str_char_at(url, i)
+        如果 ch == 47 { 结束 = i    i = 长度 }
+        如果 ch == 58 { 结束 = i    i = 长度 }
+        i += 1
+    }
+    返回 __子串(url, 开始, 结束)
+}
+
+函数 __提取端口(url: 字符串) -> 整数 {
+    变量 默认端口 = 80
+    如果 __是HTTPS(url) == 1 { 默认端口 = 443 }
+    变量 开始 = __协议偏移(url)
+    变量 长度 = 字符串长度(url)
+    变量 i = 开始
+    当 i < 长度 {
+        变量 ch = __long_str_char_at(url, i)
+        如果 ch == 47 { 返回 默认端口 }
+        如果 ch == 58 {
+            i += 1
+            变量 端口 = 0
+            当 i < 长度 {
+                变量 d = __long_str_char_at(url, i)
+                如果 d >= 48 && d <= 57 { 端口 = 端口 * 10 + (d - 48) } 否则 { 返回 端口 }
+                i += 1
+            }
+            如果 端口 > 0 { 返回 端口 }
+            返回 默认端口
+        }
+        i += 1
+    }
+    返回 默认端口
+}
+
+函数 __提取路径(url: 字符串) -> 字符串 {
+    变量 开始 = __协议偏移(url)
+    变量 长度 = 字符串长度(url)
+    变量 i = 开始
+    当 i < 长度 {
+        如果 __long_str_char_at(url, i) == 47 {
+            返回 __子串(url, i, 长度)
+        }
+        i += 1
+    }
+    返回 "/"
+}
+
+// ===== 内部: 读取响应正文 =====
+
+函数 __读取响应正文(请求句柄: 指针) -> 字符串 {
+    变量 响应 = ""
+    变量 运行中 = 1
+    当 运行中 == 1 {
+        变量 可用 = VirtualAlloc(0, 8, 12288, 4)
+        __写入指针(可用, 0, 0)
+        WinHttpQueryDataAvailable(请求句柄, 可用)
+        变量 数据量 = __读取32位(可用, 0)
+        VirtualFree(可用, 0, 32768)
+        如果 数据量 == 0 {
+            运行中 = 0
+        } 否则 {
+            变量 缓冲 = VirtualAlloc(0, 数据量 + 1, 12288, 4)
+            变量 已读指针 = VirtualAlloc(0, 8, 12288, 4)
+            __写入指针(已读指针, 0, 0)
+            WinHttpReadData(请求句柄, 缓冲, 数据量, 已读指针)
+            变量 已读 = __读取32位(已读指针, 0)
+            VirtualFree(已读指针, 0, 32768)
+            如果 已读 > 0 {
+                __写入指针(缓冲, 已读, 0)
+                响应 = 响应 + 缓冲
+            } 否则 {
+                运行中 = 0
+                VirtualFree(缓冲, 0, 32768)
+            }
+        }
+    }
+    返回 响应
+}
+
+// ===== 内部: 查询状态码 =====
+
+函数 __查询状态码(请求句柄: 指针) -> 整数 {
+    变量 状态码缓冲 = VirtualAlloc(0, 8, 12288, 4)
+    变量 大小缓冲 = VirtualAlloc(0, 8, 12288, 4)
+    __写入32位(大小缓冲, 0, 4)
+    // WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER = 19 | 0x20000000
+    WinHttpQueryHeaders(请求句柄, 536870931, 0, 状态码缓冲, 大小缓冲, 0)
+    变量 状态码 = __读取32位(状态码缓冲, 0)
+    VirtualFree(状态码缓冲, 0, 32768)
+    VirtualFree(大小缓冲, 0, 32768)
+    返回 状态码
+}
+
+// ===== 核心: 完整 HTTP 请求 (返回结构体) =====
+
+函数 HTTP请求(方法: 字符串, url: 字符串, 头部: 字符串, 正文: 字符串) -> HTTP响应 {
+    变量 主机 = __提取主机(url)
+    变量 端口 = __提取端口(url)
+    变量 路径 = __提取路径(url)
+    变量 是安全 = __是HTTPS(url)
+
+    变量 用户代理 = __转宽字符("LongLang/0.3")
+    变量 会话 = WinHttpOpen(用户代理, 0, 0, 0, 0)
+    如果 会话 == 0 { 返回 HTTP响应 { 状态码: 0, 头部: "", 正文: "(WinHttpOpen失败)" } }
+
+    变量 宽主机 = __转宽字符(主机)
+    变量 连接 = WinHttpConnect(会话, 宽主机, 端口, 0)
+    如果 连接 == 0 {
+        WinHttpCloseHandle(会话)
+        返回 HTTP响应 { 状态码: 0, 头部: "", 正文: "(连接失败: " + 主机 + ")" }
+    }
+
+    变量 宽方法 = __转宽字符(方法)
+    变量 宽路径 = __转宽字符(路径)
+    变量 安全标志 = 0
+    如果 是安全 == 1 { 安全标志 = WINHTTP_FLAG_SECURE }
+    变量 请求句柄 = WinHttpOpenRequest(连接, 宽方法, 宽路径, 0, 0, 0, 安全标志)
+    如果 请求句柄 == 0 {
+        WinHttpCloseHandle(连接)
+        WinHttpCloseHandle(会话)
+        返回 HTTP响应 { 状态码: 0, 头部: "", 正文: "(创建请求失败)" }
+    }
+
+    如果 字符串长度(头部) > 0 {
+        变量 宽头部 = __转宽字符(头部)
+        WinHttpAddRequestHeaders(请求句柄, 宽头部, 0 - 1, WINHTTP_ADDREQ_FLAG_ADD)
+    }
+
+    变量 正文长度 = 字符串长度(正文)
+    变量 正文指针 = 0
+    如果 正文长度 > 0 { 正文指针 = 正文 }
+    变量 发送结果 = WinHttpSendRequest(请求句柄, 0, 0, 正文指针, 正文长度, 正文长度, 0)
+    如果 发送结果 == 0 {
+        WinHttpCloseHandle(请求句柄)
+        WinHttpCloseHandle(连接)
+        WinHttpCloseHandle(会话)
+        返回 HTTP响应 { 状态码: 0, 头部: "", 正文: "(发送失败)" }
+    }
+
+    变量 接收结果 = WinHttpReceiveResponse(请求句柄, 0)
+    如果 接收结果 == 0 {
+        WinHttpCloseHandle(请求句柄)
+        WinHttpCloseHandle(连接)
+        WinHttpCloseHandle(会话)
+        返回 HTTP响应 { 状态码: 0, 头部: "", 正文: "(接收失败)" }
+    }
+
+    // 获取状态码
+    变量 状态码 = __查询状态码(请求句柄)
+
+    // 读取正文
+    变量 正文内容 = __读取响应正文(请求句柄)
+
+    WinHttpCloseHandle(请求句柄)
+    WinHttpCloseHandle(连接)
+    WinHttpCloseHandle(会话)
+
+    返回 HTTP响应 { 状态码: 状态码, 头部: "", 正文: 正文内容 }
+}
+
+// ===== 便捷 API (返回 HTTP响应 结构体) =====
+
+函数 HTTP获取(url: 字符串) -> HTTP响应 {
+    返回 HTTP请求("GET", url, "", "")
+}
+
+函数 HTTP提交(url: 字符串, 正文: 字符串) -> HTTP响应 {
+    返回 HTTP请求("POST", url, "Content-Type: application/json\r\n", 正文)
+}
+
+函数 HTTP修改(url: 字符串, 正文: 字符串) -> HTTP响应 {
+    返回 HTTP请求("PUT", url, "Content-Type: application/json\r\n", 正文)
+}
+
+函数 HTTP删除(url: 字符串) -> HTTP响应 {
+    返回 HTTP请求("DELETE", url, "", "")
+}
+
+函数 HTTP提交表单(url: 字符串, 表单数据: 字符串) -> HTTP响应 {
+    返回 HTTP请求("POST", url, "Content-Type: application/x-www-form-urlencoded\r\n", 表单数据)
+}
+
+// ===== Session 会话管理 =====
+
+函数 创建会话() -> HTTP会话 {
+    变量 用户代理 = __转宽字符("LongLang/0.3")
+    变量 句柄 = WinHttpOpen(用户代理, 0, 0, 0, 0)
+    返回 HTTP会话 { 会话句柄: 句柄, 默认头部: "" }
+}
+
+函数 关闭会话(会话: HTTP会话) {
+    WinHttpCloseHandle(会话.会话句柄)
+}
+
+函数 会话请求(会话: HTTP会话, 方法: 字符串, url: 字符串, 头部: 字符串, 正文: 字符串) -> HTTP响应 {
+    变量 主机 = __提取主机(url)
+    变量 端口 = __提取端口(url)
+    变量 路径 = __提取路径(url)
+    变量 是安全 = __是HTTPS(url)
+
+    变量 宽主机 = __转宽字符(主机)
+    变量 连接 = WinHttpConnect(会话.会话句柄, 宽主机, 端口, 0)
+    如果 连接 == 0 {
+        返回 HTTP响应 { 状态码: 0, 头部: "", 正文: "(连接失败)" }
+    }
+
+    变量 宽方法 = __转宽字符(方法)
+    变量 宽路径 = __转宽字符(路径)
+    变量 安全标志 = 0
+    如果 是安全 == 1 { 安全标志 = WINHTTP_FLAG_SECURE }
+    变量 请求句柄 = WinHttpOpenRequest(连接, 宽方法, 宽路径, 0, 0, 0, 安全标志)
+    如果 请求句柄 == 0 {
+        WinHttpCloseHandle(连接)
+        返回 HTTP响应 { 状态码: 0, 头部: "", 正文: "(创建请求失败)" }
+    }
+
+    // 添加会话默认头部
+    如果 字符串长度(会话.默认头部) > 0 {
+        WinHttpAddRequestHeaders(请求句柄, __转宽字符(会话.默认头部), 0 - 1, WINHTTP_ADDREQ_FLAG_ADD)
+    }
+    // 添加请求自定义头部
+    如果 字符串长度(头部) > 0 {
+        WinHttpAddRequestHeaders(请求句柄, __转宽字符(头部), 0 - 1, WINHTTP_ADDREQ_FLAG_ADD)
+    }
+
+    变量 正文长度 = 字符串长度(正文)
+    变量 正文指针 = 0
+    如果 正文长度 > 0 { 正文指针 = 正文 }
+    变量 发送结果 = WinHttpSendRequest(请求句柄, 0, 0, 正文指针, 正文长度, 正文长度, 0)
+    如果 发送结果 == 0 {
+        WinHttpCloseHandle(请求句柄)
+        WinHttpCloseHandle(连接)
+        返回 HTTP响应 { 状态码: 0, 头部: "", 正文: "(发送失败)" }
+    }
+
+    变量 接收结果 = WinHttpReceiveResponse(请求句柄, 0)
+    如果 接收结果 == 0 {
+        WinHttpCloseHandle(请求句柄)
+        WinHttpCloseHandle(连接)
+        返回 HTTP响应 { 状态码: 0, 头部: "", 正文: "(接收失败)" }
+    }
+
+    变量 状态码 = __查询状态码(请求句柄)
+    变量 正文内容 = __读取响应正文(请求句柄)
+
+    WinHttpCloseHandle(请求句柄)
+    WinHttpCloseHandle(连接)
+
+    返回 HTTP响应 { 状态码: 状态码, 头部: "", 正文: 正文内容 }
+}
+
+// 会话快捷方法
+函数 会话获取(会话: HTTP会话, url: 字符串) -> HTTP响应 {
+    返回 会话请求(会话, "GET", url, "", "")
+}
+
+函数 会话提交(会话: HTTP会话, url: 字符串, 正文: 字符串) -> HTTP响应 {
+    返回 会话请求(会话, "POST", url, "Content-Type: application/json\r\n", 正文)
+}

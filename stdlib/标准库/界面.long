@@ -1,0 +1,283 @@
+// 标准库.界面 — 基本 GUI 框架
+// Windows: user32.dll + gdi32.dll  |  Linux: X11
+
+模块 界面
+
+引入 系统.视窗接口.用户界面
+
+// ============ Windows FFI ============
+
+外部 "user32.dll" {
+    函数 RegisterClassExA(类信息: 指针) -> 无符号整数16
+    函数 CreateWindowExA(扩展风格: 无符号整数32, 类名: 指针, 标题: 指针, 风格: 无符号整数32, x: 整数32, y: 整数32, 宽: 整数32, 高: 整数32, 父窗口: 指针, 菜单: 指针, 实例: 指针, 参数: 指针) -> 指针
+    函数 ShowWindow(窗口: 指针, 命令: 整数32) -> 整数32
+    函数 UpdateWindow(窗口: 指针) -> 整数32
+    函数 GetMessageA(消息: 指针, 窗口: 指针, 最小: 无符号整数32, 最大: 无符号整数32) -> 整数32
+    函数 TranslateMessage(消息: 指针) -> 整数32
+    函数 DispatchMessageA(消息: 指针) -> 整数32
+    函数 PostQuitMessage(退出码: 整数32)
+    函数 DefWindowProcA(窗口: 指针, 消息: 无符号整数32, w参数: 无符号整数, l参数: 整数) -> 整数
+    函数 SendMessageA(窗口: 指针, 消息: 无符号整数32, w参数: 无符号整数, l参数: 整数) -> 整数
+    函数 SetWindowTextA(窗口: 指针, 文本: 指针) -> 整数32
+    函数 GetWindowTextA(窗口: 指针, 缓冲: 指针, 最大: 整数32) -> 整数32
+    函数 DestroyWindow(窗口: 指针) -> 整数32
+    函数 MessageBoxA(窗口: 指针, 文本: 指针, 标题: 指针, 类型: 无符号整数32) -> 整数32
+    函数 GetDC(窗口: 指针) -> 指针
+    函数 ReleaseDC(窗口: 指针, 设备: 指针) -> 整数32
+    函数 InvalidateRect(窗口: 指针, 矩形: 指针, 擦除: 整数32) -> 整数32
+    函数 BeginPaint(窗口: 指针, 绘制信息: 指针) -> 指针
+    函数 EndPaint(窗口: 指针, 绘制信息: 指针) -> 整数32
+    函数 SetTimer(窗口: 指针, 标识: 无符号整数, 间隔: 无符号整数32, 回调: 指针) -> 无符号整数
+    函数 KillTimer(窗口: 指针, 标识: 无符号整数) -> 整数32
+    函数 GetClientRect(窗口: 指针, 矩形: 指针) -> 整数32
+    函数 MoveWindow(窗口: 指针, x: 整数32, y: 整数32, 宽: 整数32, 高: 整数32, 重绘: 整数32) -> 整数32
+}
+
+外部 "kernel32.dll" {
+    函数 GetModuleHandleA(名称: 指针) -> 指针
+    函数 VirtualAlloc(地址: 指针, 大小: 无符号整数, 类型: 无符号整数32, 保护: 无符号整数32) -> 指针
+    函数 VirtualFree(地址: 指针, 大小: 无符号整数, 类型: 无符号整数32) -> 整数32
+}
+
+外部 "gdi32.dll" {
+    函数 TextOutA(设备: 指针, x: 整数32, y: 整数32, 文本: 指针, 长度: 整数32) -> 整数32
+    函数 SetBkMode(设备: 指针, 模式: 整数32) -> 整数32
+    函数 SetTextColor(设备: 指针, 颜色: 无符号整数32) -> 无符号整数32
+    函数 CreateSolidBrush(颜色: 无符号整数32) -> 指针
+    函数 SelectObject(设备: 指针, 对象: 指针) -> 指针
+    函数 Rectangle(设备: 指针, 左: 整数32, 上: 整数32, 右: 整数32, 下: 整数32) -> 整数32
+}
+
+// ============ 常量 ============
+
+常量 WS_OVERLAPPEDWINDOW: 无符号整数32 = 0x00CF0000
+常量 WS_VISIBLE: 无符号整数32 = 0x10000000
+常量 WS_CHILD: 无符号整数32 = 0x40000000
+常量 WS_BORDER: 无符号整数32 = 0x00800000
+常量 WS_TABSTOP: 无符号整数32 = 0x00010000
+常量 BS_PUSHBUTTON: 无符号整数32 = 0x00000000
+常量 ES_LEFT: 无符号整数32 = 0x0000
+常量 ES_AUTOHSCROLL: 无符号整数32 = 0x0080
+常量 SS_LEFT: 无符号整数32 = 0x0000
+常量 CW_USEDEFAULT: 整数32 = 0x80000000
+常量 SW_SHOW: 整数32 = 5
+常量 WM_DESTROY: 无符号整数32 = 0x0002
+常量 WM_COMMAND: 无符号整数32 = 0x0111
+常量 WM_PAINT: 无符号整数32 = 0x000F
+常量 WM_TIMER: 无符号整数32 = 0x0113
+常量 BN_CLICKED: 无符号整数32 = 0
+常量 MEM_COMMIT: 无符号整数32 = 0x1000
+常量 MEM_RELEASE: 无符号整数32 = 0x8000
+常量 PAGE_READWRITE: 无符号整数32 = 0x04
+常量 TRANSPARENT: 整数32 = 1
+
+常量 类名: 字符串 = "LongLangWindow"
+
+// ============ 类型 ============
+
+结构 窗口 {
+    句柄: 指针
+    标题: 字符串
+    宽: 整数
+    高: 整数
+}
+
+结构 控件 {
+    句柄: 指针
+    ID: 整数
+    类型: 字符串
+}
+
+// ============ 事件回调表 ============
+
+变量 __控件回调表: 指针 = 空
+变量 __回调数量: 整数 = 0
+变量 __主实例: 指针 = 空
+
+// ============ 窗口过程 ============
+
+函数 __窗口过程(窗口: 指针, 消息: 无符号整数32, w参数: 无符号整数, l参数: 整数) -> 整数 {
+    如果 消息 == WM_DESTROY {
+        PostQuitMessage(0)
+        返回 0
+    }
+
+    如果 消息 == WM_COMMAND {
+        变量 通知码 = (w参数 >> 16) 且 0xFFFF
+        变量 控件ID = w参数 且 0xFFFF
+        如果 通知码 == BN_CLICKED {
+            __触发点击事件(控件ID)
+        }
+        返回 0
+    }
+
+    返回 DefWindowProcA(窗口, 消息, w参数, l参数)
+}
+
+// ============ 公开 API ============
+
+公开 函数 创建窗口(标题: 字符串, 宽: 整数, 高: 整数) -> 窗口 {
+    __主实例 = GetModuleHandleA(空)
+
+    // 注册窗口类: WNDCLASSEXA 结构 (48 bytes)
+    变量 窗口类 = VirtualAlloc(空, 80, MEM_COMMIT, PAGE_READWRITE)
+    __写入32位(窗口类, 0, 80)
+    __写入32位(窗口类, 4, 0x0003)
+    __写入64位(窗口类, 8, __窗口过程)
+    __写入32位(窗口类, 16, 0)
+    __写入32位(窗口类, 20, 0)
+    __写入64位(窗口类, 24, __主实例)
+    __写入64位(窗口类, 32, 空)
+    __写入64位(窗口类, 40, 空)
+    __写入64位(窗口类, 48, 空)
+    __写入64位(窗口类, 56, 空)
+    __写入64位(窗口类, 64, 类名)
+    __写入64位(窗口类, 72, 空)
+
+    RegisterClassExA(窗口类)
+    VirtualFree(窗口类, 0, MEM_RELEASE)
+
+    变量 句柄 = CreateWindowExA(
+        0, 类名, 标题,
+        WS_OVERLAPPEDWINDOW 或 WS_VISIBLE,
+        CW_USEDEFAULT, CW_USEDEFAULT, 宽, 高,
+        空, 空, __主实例, 空
+    )
+
+    // 初始化回调表
+    __控件回调表 = VirtualAlloc(空, 256 * 16, MEM_COMMIT, PAGE_READWRITE)
+    __回调数量 = 0
+
+    ShowWindow(句柄, SW_SHOW)
+    UpdateWindow(句柄)
+
+    返回 窗口 { 句柄: 句柄, 标题: 标题, 宽: 宽, 高: 高 }
+}
+
+变量 __控件ID计数: 整数 = 100
+
+公开 函数 按钮(父: 窗口, 文字: 字符串, x: 整数, y: 整数) -> 控件 {
+    变量 id = __控件ID计数
+    __控件ID计数 = __控件ID计数 + 1
+
+    变量 句柄 = CreateWindowExA(
+        0, "BUTTON", 文字,
+        WS_CHILD 或 WS_VISIBLE 或 BS_PUSHBUTTON 或 WS_TABSTOP,
+        x, y, 100, 30,
+        父.句柄, id, __主实例, 空
+    )
+
+    返回 控件 { 句柄: 句柄, ID: id, 类型: "按钮" }
+}
+
+公开 函数 标签(父: 窗口, 文字: 字符串, x: 整数, y: 整数) -> 控件 {
+    变量 id = __控件ID计数
+    __控件ID计数 = __控件ID计数 + 1
+
+    变量 句柄 = CreateWindowExA(
+        0, "STATIC", 文字,
+        WS_CHILD 或 WS_VISIBLE 或 SS_LEFT,
+        x, y, 200, 20,
+        父.句柄, id, __主实例, 空
+    )
+
+    返回 控件 { 句柄: 句柄, ID: id, 类型: "标签" }
+}
+
+公开 函数 输入框(父: 窗口, x: 整数, y: 整数, 宽: 整数) -> 控件 {
+    变量 id = __控件ID计数
+    __控件ID计数 = __控件ID计数 + 1
+
+    变量 句柄 = CreateWindowExA(
+        0x200, "EDIT", "",
+        WS_CHILD 或 WS_VISIBLE 或 WS_BORDER 或 ES_LEFT 或 ES_AUTOHSCROLL,
+        x, y, 宽, 24,
+        父.句柄, id, __主实例, 空
+    )
+
+    返回 控件 { 句柄: 句柄, ID: id, 类型: "输入框" }
+}
+
+公开 函数 点击事件(控件: 控件, 处理器: 指针) {
+    如果 __回调数量 < 256 {
+        变量 偏移 = __回调数量 * 16
+        __写入64位(__控件回调表, 偏移, 控件.ID)
+        __写入64位(__控件回调表, 偏移 + 8, 处理器)
+        __回调数量 = __回调数量 + 1
+    }
+}
+
+公开 函数 获取文本(控件: 控件) -> 字符串 {
+    变量 缓冲 = VirtualAlloc(空, 1024, MEM_COMMIT, PAGE_READWRITE)
+    变量 长度 = GetWindowTextA(控件.句柄, 缓冲, 1024)
+    变量 结果 = __缓冲转字符串(缓冲, 长度)
+    VirtualFree(缓冲, 0, MEM_RELEASE)
+    返回 结果
+}
+
+公开 函数 设置文本(控件: 控件, 文字: 字符串) {
+    SetWindowTextA(控件.句柄, 文字)
+}
+
+公开 函数 消息框(标题: 字符串, 内容: 字符串) {
+    MessageBoxA(空, 内容, 标题, 0)
+}
+
+公开 函数 主循环() {
+    变量 消息 = VirtualAlloc(空, 48, MEM_COMMIT, PAGE_READWRITE)
+
+    当 GetMessageA(消息, 空, 0, 0) > 0 {
+        TranslateMessage(消息)
+        DispatchMessageA(消息)
+    }
+
+    VirtualFree(消息, 0, MEM_RELEASE)
+}
+
+// ============ 辅助函数 ============
+
+函数 __触发点击事件(控件ID: 整数) {
+    变量 i = 0
+    当 i < __回调数量 {
+        变量 偏移 = i * 16
+        变量 id = __读取64位(__控件回调表, 偏移)
+        如果 id == 控件ID {
+            变量 处理器 = __读取64位(__控件回调表, 偏移 + 8)
+            __调用回调(处理器)
+            返回
+        }
+        i = i + 1
+    }
+}
+
+// ============ X11 Linux 实现 (条件编译) ============
+
+外部 "libX11.so.6" {
+    函数 XOpenDisplay(显示名: 指针) -> 指针
+    函数 XCloseDisplay(显示: 指针) -> 整数32
+    函数 XCreateSimpleWindow(显示: 指针, 父: 无符号整数, x: 整数32, y: 整数32, 宽: 无符号整数32, 高: 无符号整数32, 边框宽: 无符号整数32, 边框色: 无符号整数, 背景色: 无符号整数) -> 无符号整数
+    函数 XMapWindow(显示: 指针, 窗口: 无符号整数) -> 整数32
+    函数 XNextEvent(显示: 指针, 事件: 指针) -> 整数32
+    函数 XSelectInput(显示: 指针, 窗口: 无符号整数, 掩码: 整数) -> 整数32
+    函数 XDefaultRootWindow(显示: 指针) -> 无符号整数
+    函数 XDrawString(显示: 指针, 绘制目标: 无符号整数, GC: 指针, x: 整数32, y: 整数32, 文本: 指针, 长度: 整数32) -> 整数32
+    函数 XDefaultGC(显示: 指针, 屏幕号: 整数32) -> 指针
+    函数 XStoreName(显示: 指针, 窗口: 无符号整数, 标题: 指针)
+    函数 XFlush(显示: 指针) -> 整数32
+}
+
+函数 __linux_创建窗口(标题: 字符串, 宽: 整数, 高: 整数) -> 窗口 {
+    变量 显示 = XOpenDisplay(空)
+    如果 显示 == 空 {
+        返回 窗口 { 句柄: 空, 标题: 标题, 宽: 宽, 高: 高 }
+    }
+
+    变量 根窗口 = XDefaultRootWindow(显示)
+    变量 win = XCreateSimpleWindow(显示, 根窗口, 0, 0, 宽, 高, 1, 0, 0xFFFFFF)
+    XStoreName(显示, win, 标题)
+    XSelectInput(显示, win, 0x020001)
+    XMapWindow(显示, win)
+    XFlush(显示)
+
+    返回 窗口 { 句柄: 显示, 标题: 标题, 宽: 宽, 高: 高 }
+}

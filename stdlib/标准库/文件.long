@@ -1,0 +1,246 @@
+// 标准库.文件 — 跨平台文件操作
+// Windows: kernel32.dll  |  Linux: libc.so.6
+
+模块 文件
+
+引入 系统.视窗接口.核心
+引入 系统.Linux接口.文件
+
+// ============ Windows FFI ============
+
+外部 "kernel32.dll" {
+    函数 CreateFileA(文件名: 指针, 访问: 无符号整数32, 共享: 无符号整数32, 安全: 指针, 创建: 无符号整数32, 属性: 无符号整数32, 模板: 指针) -> 指针
+    函数 ReadFile(文件: 指针, 缓冲: 指针, 长度: 无符号整数32, 已读: 指针, 重叠: 指针) -> 整数32
+    函数 WriteFile(文件: 指针, 缓冲: 指针, 长度: 无符号整数32, 已写: 指针, 重叠: 指针) -> 整数32
+    函数 CloseHandle(句柄: 指针) -> 整数32
+    函数 GetFileSize(文件: 指针, 高位: 指针) -> 无符号整数32
+    函数 DeleteFileA(文件名: 指针) -> 整数32
+    函数 CreateDirectoryA(路径: 指针, 安全: 指针) -> 整数32
+    函数 GetFileAttributesA(文件名: 指针) -> 无符号整数32
+    函数 FindFirstFileA(路径: 指针, 数据: 指针) -> 指针
+    函数 FindNextFileA(句柄: 指针, 数据: 指针) -> 整数32
+    函数 FindClose(句柄: 指针) -> 整数32
+    函数 VirtualAlloc(地址: 指针, 大小: 无符号整数, 类型: 无符号整数32, 保护: 无符号整数32) -> 指针
+    函数 VirtualFree(地址: 指针, 大小: 无符号整数, 类型: 无符号整数32) -> 整数32
+}
+
+// ============ Linux FFI ============
+
+外部 "libc.so.6" {
+    函数 open(路径: 指针, 标志: 整数32, 模式: 无符号整数32) -> 整数32
+    函数 close(文件描述符: 整数32) -> 整数32
+    函数 read(文件描述符: 整数32, 缓冲: 指针, 长度: 无符号整数) -> 整数
+    函数 write(文件描述符: 整数32, 缓冲: 指针, 长度: 无符号整数) -> 整数
+    函数 lseek(文件描述符: 整数32, 偏移: 整数64, 起点: 整数32) -> 整数64
+    函数 stat(路径: 指针, 缓冲: 指针) -> 整数32
+    函数 access(路径: 指针, 模式: 整数32) -> 整数32
+    函数 unlink(路径: 指针) -> 整数32
+    函数 mkdir(路径: 指针, 模式: 无符号整数32) -> 整数32
+    函数 malloc(大小: 无符号整数) -> 指针
+    函数 free(内存: 指针)
+    函数 opendir(路径: 指针) -> 指针
+    函数 readdir(目录: 指针) -> 指针
+    函数 closedir(目录: 指针) -> 整数32
+}
+
+// ============ 常量 ============
+
+// Windows 常量
+常量 GENERIC_READ: 无符号整数32 = 0x80000000
+常量 GENERIC_WRITE: 无符号整数32 = 0x40000000
+常量 OPEN_EXISTING: 无符号整数32 = 3
+常量 CREATE_ALWAYS: 无符号整数32 = 2
+常量 OPEN_ALWAYS: 无符号整数32 = 4
+常量 FILE_ATTRIBUTE_NORMAL: 无符号整数32 = 0x80
+常量 INVALID_HANDLE: 指针 = -1
+常量 INVALID_FILE_ATTRIBUTES: 无符号整数32 = 0xFFFFFFFF
+常量 FILE_APPEND_DATA: 无符号整数32 = 0x0004
+常量 MEM_COMMIT: 无符号整数32 = 0x1000
+常量 MEM_RELEASE: 无符号整数32 = 0x8000
+常量 PAGE_READWRITE: 无符号整数32 = 0x04
+
+// Linux 常量
+常量 O_RDONLY: 整数32 = 0
+常量 O_WRONLY: 整数32 = 1
+常量 O_RDWR: 整数32 = 2
+常量 O_CREAT: 整数32 = 64
+常量 O_TRUNC: 整数32 = 512
+常量 O_APPEND: 整数32 = 1024
+常量 F_OK: 整数32 = 0
+常量 SEEK_END: 整数32 = 2
+常量 SEEK_SET: 整数32 = 0
+
+// ============ 公开 API ============
+
+公开 函数 读取全部(路径: 字符串) -> 字符串 {
+    // Windows 实现
+    变量 句柄 = CreateFileA(路径, GENERIC_READ, 0, 空, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 空)
+    如果 句柄 == INVALID_HANDLE {
+        返回 ""
+    }
+
+    变量 大小 = GetFileSize(句柄, 空)
+    如果 大小 == 0 {
+        CloseHandle(句柄)
+        返回 ""
+    }
+
+    变量 缓冲 = VirtualAlloc(空, 大小 + 1, MEM_COMMIT, PAGE_READWRITE)
+    变量 已读数: 无符号整数32 = 0
+    ReadFile(句柄, 缓冲, 大小, 已读数, 空)
+    CloseHandle(句柄)
+
+    变量 结果 = __缓冲转字符串(缓冲, 已读数)
+    VirtualFree(缓冲, 0, MEM_RELEASE)
+    返回 结果
+}
+
+公开 函数 写入(路径: 字符串, 内容: 字符串) {
+    变量 句柄 = CreateFileA(路径, GENERIC_WRITE, 0, 空, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 空)
+    如果 句柄 == INVALID_HANDLE {
+        返回
+    }
+
+    变量 长度 = __字符串长度(内容)
+    变量 已写数: 无符号整数32 = 0
+    WriteFile(句柄, 内容, 长度, 已写数, 空)
+    CloseHandle(句柄)
+}
+
+公开 函数 追加(路径: 字符串, 内容: 字符串) {
+    变量 句柄 = CreateFileA(路径, FILE_APPEND_DATA, 0, 空, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 空)
+    如果 句柄 == INVALID_HANDLE {
+        返回
+    }
+
+    变量 长度 = __字符串长度(内容)
+    变量 已写数: 无符号整数32 = 0
+    WriteFile(句柄, 内容, 长度, 已写数, 空)
+    CloseHandle(句柄)
+}
+
+公开 函数 存在(路径: 字符串) -> 布尔 {
+    变量 属性 = GetFileAttributesA(路径)
+    返回 属性 != INVALID_FILE_ATTRIBUTES
+}
+
+公开 函数 删除(路径: 字符串) -> 布尔 {
+    变量 结果 = DeleteFileA(路径)
+    返回 结果 != 0
+}
+
+公开 函数 创建目录(路径: 字符串) -> 布尔 {
+    变量 结果 = CreateDirectoryA(路径, 空)
+    返回 结果 != 0
+}
+
+公开 函数 列出目录(路径: 字符串) -> 字符串 {
+    // 返回以换行分隔的文件名列表
+    变量 搜索路径 = 路径 + "\\*"
+    变量 查找数据 = VirtualAlloc(空, 592, MEM_COMMIT, PAGE_READWRITE)
+    变量 句柄 = FindFirstFileA(搜索路径, 查找数据)
+
+    如果 句柄 == INVALID_HANDLE {
+        VirtualFree(查找数据, 0, MEM_RELEASE)
+        返回 ""
+    }
+
+    变量 结果 = ""
+    变量 文件名 = __WIN32_FIND_DATA_文件名(查找数据)
+    如果 文件名 != "." 且 文件名 != ".." {
+        结果 = 文件名
+    }
+
+    当 FindNextFileA(句柄, 查找数据) != 0 {
+        文件名 = __WIN32_FIND_DATA_文件名(查找数据)
+        如果 文件名 != "." 且 文件名 != ".." {
+            如果 结果 != "" {
+                结果 = 结果 + "\n"
+            }
+            结果 = 结果 + 文件名
+        }
+    }
+
+    FindClose(句柄)
+    VirtualFree(查找数据, 0, MEM_RELEASE)
+    返回 结果
+}
+
+// ============ Linux 实现 (条件编译) ============
+
+函数 __linux_读取全部(路径: 字符串) -> 字符串 {
+    变量 fd = open(路径, O_RDONLY, 0)
+    如果 fd < 0 {
+        返回 ""
+    }
+
+    变量 大小 = lseek(fd, 0, SEEK_END)
+    lseek(fd, 0, SEEK_SET)
+
+    如果 大小 <= 0 {
+        close(fd)
+        返回 ""
+    }
+
+    变量 缓冲 = malloc(大小 + 1)
+    变量 已读 = read(fd, 缓冲, 大小)
+    close(fd)
+
+    变量 结果 = __缓冲转字符串(缓冲, 已读)
+    free(缓冲)
+    返回 结果
+}
+
+函数 __linux_写入(路径: 字符串, 内容: 字符串) {
+    变量 fd = open(路径, O_WRONLY + O_CREAT + O_TRUNC, 0644)
+    如果 fd < 0 {
+        返回
+    }
+    变量 长度 = __字符串长度(内容)
+    write(fd, 内容, 长度)
+    close(fd)
+}
+
+函数 __linux_追加(路径: 字符串, 内容: 字符串) {
+    变量 fd = open(路径, O_WRONLY + O_CREAT + O_APPEND, 0644)
+    如果 fd < 0 {
+        返回
+    }
+    变量 长度 = __字符串长度(内容)
+    write(fd, 内容, 长度)
+    close(fd)
+}
+
+函数 __linux_存在(路径: 字符串) -> 布尔 {
+    返回 access(路径, F_OK) == 0
+}
+
+函数 __linux_删除(路径: 字符串) -> 布尔 {
+    返回 unlink(路径) == 0
+}
+
+函数 __linux_创建目录(路径: 字符串) -> 布尔 {
+    返回 mkdir(路径, 0755) == 0
+}
+
+函数 __linux_列出目录(路径: 字符串) -> 字符串 {
+    变量 目录 = opendir(路径)
+    如果 目录 == 空 {
+        返回 ""
+    }
+
+    变量 结果 = ""
+    变量 条目 = readdir(目录)
+    当 条目 != 空 {
+        变量 名称 = __dirent_名称(条目)
+        如果 名称 != "." 且 名称 != ".." {
+            如果 结果 != "" {
+                结果 = 结果 + "\n"
+            }
+            结果 = 结果 + 名称
+        }
+        条目 = readdir(目录)
+    }
+    closedir(目录)
+    返回 结果
+}

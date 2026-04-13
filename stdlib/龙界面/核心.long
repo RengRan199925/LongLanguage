@@ -1,0 +1,171 @@
+// 龙界面.核心 — 基础类型定义 + FFI绑定
+// 龙语言高性能自绘GUI库
+
+模块 龙界面
+
+// ============ FFI: longui.dll 底层渲染运行时 ============
+
+外部 "longui.dll" {
+    // 应用生命周期
+    函数 lui_app_create(标题: 指针, 宽: 整数, 高: 整数) -> 指针
+    函数 lui_app_destroy(应用: 指针)
+    函数 lui_app_run(应用: 指针)
+    函数 lui_app_quit(应用: 指针)
+    函数 lui_app_get_window(应用: 指针) -> 指针
+    函数 lui_app_get_draw(应用: 指针) -> 指针
+
+    // 主题
+    函数 lui_app_set_theme(应用: 指针, 主题: 指针)
+    函数 lui_theme_dark(主题: 指针)
+    函数 lui_theme_light(主题: 指针)
+    函数 lui_theme_purple(主题: 指针)
+
+    // 字体
+    函数 lui_font_load(绘制: 指针, 路径: 指针, 默认大小: 小数) -> 整数
+
+    // 控件创建
+    函数 lui_titlebar(应用: 指针, 标题: 指针) -> 整数
+    函数 lui_panel(应用: 指针, 父: 整数) -> 整数
+    函数 lui_label(应用: 指针, 父: 整数, 文字: 指针, 字号: 小数) -> 整数
+    函数 lui_button(应用: 指针, 父: 整数, 文字: 指针, 样式: 整数) -> 整数
+    函数 lui_input(应用: 指针, 父: 整数, 提示: 指针) -> 整数
+    函数 lui_toggle(应用: 指针, 父: 整数, 文字: 指针) -> 整数
+    函数 lui_slider(应用: 指针, 父: 整数, 最小值: 小数, 最大值: 小数, 初始值: 小数) -> 整数
+    函数 lui_progress(应用: 指针, 父: 整数, 值: 小数) -> 整数
+    函数 lui_card(应用: 指针, 父: 整数) -> 整数
+    函数 lui_divider(应用: 指针, 父: 整数, 水平: 整数) -> 整数
+    函数 lui_image_widget(应用: 指针, 父: 整数, 路径: 指针, 宽: 小数, 高: 小数) -> 整数
+    函数 lui_scroll_view(应用: 指针, 父: 整数, 宽: 小数, 高: 小数) -> 整数
+
+    // 通知与对话框
+    函数 lui_toast(应用: 指针, 消息: 指针, 颜色r: 整数, 颜色g: 整数, 颜色b: 整数, 颜色a: 整数, 时长: 小数)
+    函数 lui_dialog(应用: 指针, 标题: 指针, 消息: 指针) -> 整数
+    函数 lui_dialog_show(应用: 指针, ID: 整数)
+    函数 lui_dialog_hide(应用: 指针, ID: 整数)
+
+    // 控件属性
+    函数 lui_widget_set_pos(应用: 指针, ID: 整数, x: 小数, y: 小数)
+    函数 lui_widget_set_size(应用: 指针, ID: 整数, 宽: 小数, 高: 小数)
+    函数 lui_widget_set_bg(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_fg(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_text(应用: 指针, ID: 整数, 文字: 指针)
+    函数 lui_widget_get_text(应用: 指针, ID: 整数) -> 指针
+    函数 lui_widget_set_font_size(应用: 指针, ID: 整数, 大小: 小数)
+    函数 lui_widget_set_corner_radius(应用: 指针, ID: 整数, 半径: 小数)
+    函数 lui_widget_set_padding(应用: 指针, ID: 整数, 上: 小数, 右: 小数, 下: 小数, 左: 小数)
+    函数 lui_widget_set_spacing(应用: 指针, ID: 整数, 间距: 小数)
+    函数 lui_widget_set_layout(应用: 指针, ID: 整数, 模式: 整数)
+    函数 lui_widget_set_align(应用: 指针, ID: 整数, 对齐: 整数)
+    函数 lui_widget_set_visible(应用: 指针, ID: 整数, 可见: 整数)
+    函数 lui_widget_set_enabled(应用: 指针, ID: 整数, 启用: 整数)
+    函数 lui_widget_set_value(应用: 指针, ID: 整数, 值: 小数)
+    函数 lui_widget_get_value(应用: 指针, ID: 整数) -> 小数
+    函数 lui_widget_set_shadow(应用: 指针, ID: 整数, 模糊: 小数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_border(应用: 指针, ID: 整数, 宽度: 小数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_opacity(应用: 指针, ID: 整数, 透明度: 小数)
+    函数 lui_widget_set_stretch(应用: 指针, ID: 整数, 伸展: 整数)
+    函数 lui_widget_set_toggled(应用: 指针, ID: 整数, 选中: 整数)
+    函数 lui_widget_get_toggled(应用: 指针, ID: 整数) -> 整数
+
+    // 状态样式
+    函数 lui_widget_set_hover_bg(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_hover_fg(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_hover_border(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_active_bg(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_active_fg(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_focus_border(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_disabled_bg(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_disabled_fg(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_hover_text_color(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_text_color(应用: 指针, ID: 整数, r: 整数, g: 整数, b: 整数, a: 整数)
+    函数 lui_widget_set_text_align(应用: 指针, ID: 整数, 对齐: 整数)
+    函数 lui_widget_set_margin(应用: 指针, ID: 整数, 上: 小数, 右: 小数, 下: 小数, 左: 小数)
+    函数 lui_widget_set_min_size(应用: 指针, ID: 整数, 宽: 小数, 高: 小数)
+    函数 lui_widget_set_max_size(应用: 指针, ID: 整数, 宽: 小数, 高: 小数)
+    函数 lui_app_refresh_theme(应用: 指针)
+
+    // 回调
+    函数 lui_widget_on_click(应用: 指针, ID: 整数, 回调: 指针, 数据: 指针)
+    函数 lui_widget_on_value_change(应用: 指针, ID: 整数, 回调: 指针, 数据: 指针)
+    函数 lui_widget_on_text_change(应用: 指针, ID: 整数, 回调: 指针, 数据: 指针)
+}
+
+// ============ 基础类型 ============
+
+结构 颜色 {
+    红: 整数
+    绿: 整数
+    蓝: 整数
+    透明度: 整数
+}
+
+结构 矩形 {
+    x: 小数
+    y: 小数
+    宽: 小数
+    高: 小数
+}
+
+结构 边距 {
+    上: 小数
+    右: 小数
+    下: 小数
+    左: 小数
+}
+
+// ============ 应用结构 ============
+
+结构 应用 {
+    __句柄: 指针
+    __根ID: 整数
+    __字体ID: 整数
+}
+
+// ============ 控件结构 ============
+
+结构 控件 {
+    __应用: 指针
+    ID: 整数
+}
+
+// ============ 布局常量 ============
+
+常量 无布局: 整数 = 0
+常量 垂直布局: 整数 = 1
+常量 水平布局: 整数 = 2
+
+// ============ 对齐常量 ============
+
+常量 居左: 整数 = 0
+常量 居中: 整数 = 1
+常量 居右: 整数 = 2
+常量 拉伸: 整数 = 3
+
+// ============ 按钮样式常量 ============
+
+常量 主要按钮: 整数 = 0
+常量 次要按钮: 整数 = 1
+常量 轮廓按钮: 整数 = 2
+常量 文字按钮: 整数 = 3
+
+// ============ 文字对齐常量 ============
+
+常量 文字居左: 整数 = 0
+常量 文字居中: 整数 = 1
+常量 文字居右: 整数 = 2
+
+// ============ 预定义颜色 ============
+
+常量 白色: 颜色 = 颜色 { 红: 255, 绿: 255, 蓝: 255, 透明度: 255 }
+常量 黑色: 颜色 = 颜色 { 红: 0, 绿: 0, 蓝: 0, 透明度: 255 }
+常量 透明: 颜色 = 颜色 { 红: 0, 绿: 0, 蓝: 0, 透明度: 0 }
+常量 主色: 颜色 = 颜色 { 红: 64, 绿: 128, 蓝: 255, 透明度: 255 }
+常量 成功色: 颜色 = 颜色 { 红: 46, 绿: 204, 蓝: 113, 透明度: 255 }
+常量 警告色: 颜色 = 颜色 { 红: 255, 绿: 165, 蓝: 0, 透明度: 255 }
+常量 危险色: 颜色 = 颜色 { 红: 231, 绿: 76, 蓝: 60, 透明度: 255 }
+
+// ============ 主题常量 ============
+
+常量 暗色主题: 整数 = 0
+常量 亮色主题: 整数 = 1
+常量 紫韵主题: 整数 = 2

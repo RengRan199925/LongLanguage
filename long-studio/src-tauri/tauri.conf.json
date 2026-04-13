@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "LongStudio",
+  "version": "0.1.0",
+  "identifier": "com.longlang.longstudio",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "龙工坊 IDE",
+        "width": 1440,
+        "height": 900,
+        "decorations": false,
+        "resizable": true,
+        "devtools": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "nsis",
+    "windows": {
+      "digestAlgorithm": "sha256"
+    }
+  }
+}

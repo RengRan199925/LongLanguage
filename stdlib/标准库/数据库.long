@@ -1,0 +1,279 @@
+// 标准库.数据库 — SQLite3 绑定
+// Windows: sqlite3.dll  |  Linux: libsqlite3.so
+
+模块 数据库
+
+引入 标准库.文本
+
+// ============ SQLite3 FFI ============
+
+外部 "sqlite3.dll" {
+    函数 sqlite3_open(文件名: 指针, 数据库句柄: 指针) -> 整数32
+    函数 sqlite3_close(数据库: 指针) -> 整数32
+    函数 sqlite3_exec(数据库: 指针, SQL: 指针, 回调: 指针, 参数: 指针, 错误消息: 指针) -> 整数32
+    函数 sqlite3_prepare_v2(数据库: 指针, SQL: 指针, 长度: 整数32, 语句: 指针, 尾部: 指针) -> 整数32
+    函数 sqlite3_step(语句: 指针) -> 整数32
+    函数 sqlite3_finalize(语句: 指针) -> 整数32
+    函数 sqlite3_reset(语句: 指针) -> 整数32
+    函数 sqlite3_bind_text(语句: 指针, 索引: 整数32, 值: 指针, 长度: 整数32, 析构: 指针) -> 整数32
+    函数 sqlite3_bind_int(语句: 指针, 索引: 整数32, 值: 整数32) -> 整数32
+    函数 sqlite3_bind_int64(语句: 指针, 索引: 整数32, 值: 整数64) -> 整数32
+    函数 sqlite3_bind_double(语句: 指针, 索引: 整数32, 值: 小数) -> 整数32
+    函数 sqlite3_bind_null(语句: 指针, 索引: 整数32) -> 整数32
+    函数 sqlite3_column_count(语句: 指针) -> 整数32
+    函数 sqlite3_column_text(语句: 指针, 列: 整数32) -> 指针
+    函数 sqlite3_column_int(语句: 指针, 列: 整数32) -> 整数32
+    函数 sqlite3_column_int64(语句: 指针, 列: 整数32) -> 整数64
+    函数 sqlite3_column_double(语句: 指针, 列: 整数32) -> 小数
+    函数 sqlite3_column_type(语句: 指针, 列: 整数32) -> 整数32
+    函数 sqlite3_column_name(语句: 指针, 列: 整数32) -> 指针
+    函数 sqlite3_errmsg(数据库: 指针) -> 指针
+    函数 sqlite3_changes(数据库: 指针) -> 整数32
+    函数 sqlite3_last_insert_rowid(数据库: 指针) -> 整数64
+}
+
+外部 "libsqlite3.so" {
+    函数 sqlite3_open(文件名: 指针, 数据库句柄: 指针) -> 整数32
+    函数 sqlite3_close(数据库: 指针) -> 整数32
+    函数 sqlite3_exec(数据库: 指针, SQL: 指针, 回调: 指针, 参数: 指针, 错误消息: 指针) -> 整数32
+    函数 sqlite3_prepare_v2(数据库: 指针, SQL: 指针, 长度: 整数32, 语句: 指针, 尾部: 指针) -> 整数32
+    函数 sqlite3_step(语句: 指针) -> 整数32
+    函数 sqlite3_finalize(语句: 指针) -> 整数32
+    函数 sqlite3_column_count(语句: 指针) -> 整数32
+    函数 sqlite3_column_text(语句: 指针, 列: 整数32) -> 指针
+    函数 sqlite3_column_name(语句: 指针, 列: 整数32) -> 指针
+    函数 sqlite3_column_type(语句: 指针, 列: 整数32) -> 整数32
+    函数 sqlite3_errmsg(数据库: 指针) -> 指针
+    函数 sqlite3_bind_text(语句: 指针, 索引: 整数32, 值: 指针, 长度: 整数32, 析构: 指针) -> 整数32
+    函数 sqlite3_bind_int(语句: 指针, 索引: 整数32, 值: 整数32) -> 整数32
+}
+
+外部 "kernel32.dll" {
+    函数 VirtualAlloc(地址: 指针, 大小: 无符号整数, 类型: 无符号整数32, 保护: 无符号整数32) -> 指针
+    函数 VirtualFree(地址: 指针, 大小: 无符号整数, 类型: 无符号整数32) -> 整数32
+}
+
+// ============ 常量 ============
+
+常量 SQLITE_OK: 整数32 = 0
+常量 SQLITE_ROW: 整数32 = 100
+常量 SQLITE_DONE: 整数32 = 101
+常量 SQLITE_INTEGER: 整数32 = 1
+常量 SQLITE_FLOAT: 整数32 = 2
+常量 SQLITE_TEXT: 整数32 = 3
+常量 SQLITE_BLOB: 整数32 = 4
+常量 SQLITE_NULL: 整数32 = 5
+常量 SQLITE_TRANSIENT: 指针 = -1
+常量 MEM_COMMIT: 无符号整数32 = 0x1000
+常量 MEM_RELEASE: 无符号整数32 = 0x8000
+常量 PAGE_READWRITE: 无符号整数32 = 0x04
+
+// ============ 类型 ============
+
+结构 数据库连接 {
+    句柄: 指针
+    路径: 字符串
+    已打开: 布尔
+}
+
+结构 查询结果 {
+    列名: 字符串
+    行数据: 字符串
+    行数: 整数
+    列数: 整数
+    成功: 布尔
+    错误: 字符串
+}
+
+结构 执行结果 {
+    受影响行数: 整数
+    最后插入ID: 整数64
+    成功: 布尔
+    错误: 字符串
+}
+
+// ============ 公开 API ============
+
+公开 函数 打开SQLite(路径: 字符串) -> 数据库连接 {
+    变量 句柄缓冲 = VirtualAlloc(空, 8, MEM_COMMIT, PAGE_READWRITE)
+    变量 结果 = sqlite3_open(路径, 句柄缓冲)
+
+    如果 结果 != SQLITE_OK {
+        VirtualFree(句柄缓冲, 0, MEM_RELEASE)
+        返回 数据库连接 { 句柄: 空, 路径: 路径, 已打开: 假 }
+    }
+
+    变量 句柄 = __读取指针(句柄缓冲)
+    VirtualFree(句柄缓冲, 0, MEM_RELEASE)
+    返回 数据库连接 { 句柄: 句柄, 路径: 路径, 已打开: 真 }
+}
+
+公开 函数 执行(db: 数据库连接, sql: 字符串) -> 执行结果 {
+    如果 非 db.已打开 {
+        返回 执行结果 { 受影响行数: 0, 最后插入ID: 0, 成功: 假, 错误: "数据库未打开" }
+    }
+
+    变量 错误指针 = VirtualAlloc(空, 8, MEM_COMMIT, PAGE_READWRITE)
+    变量 结果 = sqlite3_exec(db.句柄, sql, 空, 空, 错误指针)
+
+    如果 结果 != SQLITE_OK {
+        变量 错误消息 = __指针转字符串(sqlite3_errmsg(db.句柄))
+        VirtualFree(错误指针, 0, MEM_RELEASE)
+        返回 执行结果 { 受影响行数: 0, 最后插入ID: 0, 成功: 假, 错误: 错误消息 }
+    }
+
+    变量 受影响 = sqlite3_changes(db.句柄)
+    变量 最后ID = sqlite3_last_insert_rowid(db.句柄)
+    VirtualFree(错误指针, 0, MEM_RELEASE)
+
+    返回 执行结果 { 受影响行数: 受影响, 最后插入ID: 最后ID, 成功: 真, 错误: "" }
+}
+
+公开 函数 查询(db: 数据库连接, sql: 字符串) -> 查询结果 {
+    如果 非 db.已打开 {
+        返回 查询结果 { 列名: "", 行数据: "", 行数: 0, 列数: 0, 成功: 假, 错误: "数据库未打开" }
+    }
+
+    变量 语句缓冲 = VirtualAlloc(空, 8, MEM_COMMIT, PAGE_READWRITE)
+    变量 准备结果 = sqlite3_prepare_v2(db.句柄, sql, -1, 语句缓冲, 空)
+
+    如果 准备结果 != SQLITE_OK {
+        变量 错误消息 = __指针转字符串(sqlite3_errmsg(db.句柄))
+        VirtualFree(语句缓冲, 0, MEM_RELEASE)
+        返回 查询结果 { 列名: "", 行数据: "", 行数: 0, 列数: 0, 成功: 假, 错误: 错误消息 }
+    }
+
+    变量 语句 = __读取指针(语句缓冲)
+    变量 列数 = sqlite3_column_count(语句)
+
+    // 获取列名
+    变量 列名列表 = ""
+    变量 i = 0
+    当 i < 列数 {
+        如果 i > 0 {
+            列名列表 = 列名列表 + "\t"
+        }
+        变量 名称指针 = sqlite3_column_name(语句, i)
+        列名列表 = 列名列表 + __指针转字符串(名称指针)
+        i = i + 1
+    }
+
+    // 获取所有行
+    变量 行数据 = ""
+    变量 行数 = 0
+    当 sqlite3_step(语句) == SQLITE_ROW {
+        如果 行数 > 0 {
+            行数据 = 行数据 + "\n"
+        }
+
+        变量 j = 0
+        当 j < 列数 {
+            如果 j > 0 {
+                行数据 = 行数据 + "\t"
+            }
+
+            变量 类型 = sqlite3_column_type(语句, j)
+            如果 类型 == SQLITE_NULL {
+                行数据 = 行数据 + "NULL"
+            } 否则 {
+                变量 值指针 = sqlite3_column_text(语句, j)
+                行数据 = 行数据 + __指针转字符串(值指针)
+            }
+            j = j + 1
+        }
+
+        行数 = 行数 + 1
+    }
+
+    sqlite3_finalize(语句)
+    VirtualFree(语句缓冲, 0, MEM_RELEASE)
+
+    返回 查询结果 { 列名: 列名列表, 行数据: 行数据, 行数: 行数, 列数: 列数, 成功: 真, 错误: "" }
+}
+
+公开 函数 执行参数化(db: 数据库连接, sql: 字符串, 参数: 字符串) -> 执行结果 {
+    // 参数以 \t 分隔
+    如果 非 db.已打开 {
+        返回 执行结果 { 受影响行数: 0, 最后插入ID: 0, 成功: 假, 错误: "数据库未打开" }
+    }
+
+    变量 语句缓冲 = VirtualAlloc(空, 8, MEM_COMMIT, PAGE_READWRITE)
+    变量 准备结果 = sqlite3_prepare_v2(db.句柄, sql, -1, 语句缓冲, 空)
+
+    如果 准备结果 != SQLITE_OK {
+        变量 错误消息 = __指针转字符串(sqlite3_errmsg(db.句柄))
+        VirtualFree(语句缓冲, 0, MEM_RELEASE)
+        返回 执行结果 { 受影响行数: 0, 最后插入ID: 0, 成功: 假, 错误: 错误消息 }
+    }
+
+    变量 语句 = __读取指针(语句缓冲)
+
+    // 绑定参数
+    变量 参数列表 = 文本.分割(参数, "\t")
+    变量 参数索引 = 1
+    变量 参数数 = __计算分割数(参数, "\t")
+
+    变量 k = 0
+    当 k < 参数数 {
+        变量 值 = __获取分割项(参数列表, k)
+        sqlite3_bind_text(语句, 参数索引, 值, -1, SQLITE_TRANSIENT)
+        参数索引 = 参数索引 + 1
+        k = k + 1
+    }
+
+    变量 步进结果 = sqlite3_step(语句)
+    sqlite3_finalize(语句)
+    VirtualFree(语句缓冲, 0, MEM_RELEASE)
+
+    如果 步进结果 != SQLITE_DONE 且 步进结果 != SQLITE_ROW {
+        变量 错误消息 = __指针转字符串(sqlite3_errmsg(db.句柄))
+        返回 执行结果 { 受影响行数: 0, 最后插入ID: 0, 成功: 假, 错误: 错误消息 }
+    }
+
+    返回 执行结果 {
+        受影响行数: sqlite3_changes(db.句柄),
+        最后插入ID: sqlite3_last_insert_rowid(db.句柄),
+        成功: 真,
+        错误: ""
+    }
+}
+
+公开 函数 关闭(db: 数据库连接) {
+    如果 db.已打开 {
+        sqlite3_close(db.句柄)
+    }
+}
+
+// ============ 方法实现 ============
+
+实现 数据库连接 {
+    公开 函数 执行(自身, sql: 字符串) -> 执行结果 {
+        返回 执行(自身, sql)
+    }
+
+    公开 函数 查询(自身, sql: 字符串) -> 查询结果 {
+        返回 查询(自身, sql)
+    }
+
+    公开 函数 关闭(自身) {
+        关闭(自身)
+    }
+}
+
+// ============ 便捷函数 ============
+
+公开 函数 创建表(db: 数据库连接, 表名: 字符串, 列定义: 字符串) -> 执行结果 {
+    变量 sql = "CREATE TABLE IF NOT EXISTS " + 表名 + " (" + 列定义 + ")"
+    返回 执行(db, sql)
+}
+
+公开 函数 删除表(db: 数据库连接, 表名: 字符串) -> 执行结果 {
+    变量 sql = "DROP TABLE IF EXISTS " + 表名
+    返回 执行(db, sql)
+}
+
+公开 函数 表存在(db: 数据库连接, 表名: 字符串) -> 布尔 {
+    变量 sql = "SELECT name FROM sqlite_master WHERE type='table' AND name='" + 表名 + "'"
+    变量 结果 = 查询(db, sql)
+    返回 结果.行数 > 0
+}

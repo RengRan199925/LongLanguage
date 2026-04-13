@@ -1,0 +1,3 @@
+[workspace]
+members = ["longc", "long-lsp", "long-studio/src-tauri"]
+resolver = "2"

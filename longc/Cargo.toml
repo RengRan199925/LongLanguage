@@ -1,0 +1,13 @@
+[package]
+name = "longc"
+version = "0.1.0"
+edition = "2021"
+description = "龙语言编译器 - Chinese programming language compiler"
+
+[[bin]]
+name = "longc"
+path = "src/main.rs"
+
+[lib]
+name = "longc"
+path = "src/lib.rs"

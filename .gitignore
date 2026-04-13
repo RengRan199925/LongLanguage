@@ -1,0 +1,54 @@
+# Rust 构建产物
+/target/
+Cargo.lock
+
+# 编译生成的可执行文件
+*.exe
+*.dll
+*.so
+*.dylib
+*.o
+*.obj
+*.lib
+*.a
+*.pdb
+*.ilk
+*.exp
+
+# Long Studio 前端
+/long-studio/node_modules/
+/long-studio/dist/
+/long-studio/.vite/
+/long-studio/src-tauri/target/
+
+# LongUI 构建产物
+/runtime_c/longui/build/
+/runtime_c/longui/*.dll
+/runtime_c/longui/*.so
+
+# IDE 与系统文件
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+.cursor/
+
+# 临时文件
+*.tmp
+*.log
+*.map
+*.vars
+SESSION_STATUS.md
+
+# IDA Pro 数据库文件
+*.id0
+*.id1
+*.id2
+*.nam
+*.til
+
+# 测试临时文件
+test_bp.long
