@@ -2,6 +2,28 @@
 
 **全中文编程语言完整工具链** — 自研编译器 + 配套 IDE + 标准库 + 自绘 GUI 框架
 
+> **本项目全部由 AI 开发** | 操作人：**仍然** | 项目阶段：**开发中**
+
+---
+
+## 演示截图
+
+### 龙工坊 IDE — 代码编辑 + 可视化设计器
+
+![IDE 代码编辑与可视化设计器](docs/screenshots/ide-editor.png)
+
+### 龙工坊 IDE — 项目配置管理
+
+![IDE 项目配置](docs/screenshots/ide-config.png)
+
+### 龙界面 — GPU 加速自绘 GUI 框架演示
+
+![龙界面 GUI 演示](docs/screenshots/longui-demo.png)
+
+### 网络/线程/协程 — 高级功能演示
+
+![网络与协程演示](docs/screenshots/network-demo.png)
+
 ---
 
 ## 项目概览
@@ -399,6 +421,16 @@ npm run tauri:dev
 - **声明式样式系统**：类 CSS 的样式对象 + 状态响应（hover/active/focus/disabled）
 - **配套 IDE**：可视化设计器、源码调试器、AI 辅助（一体化开发体验）
 - **全中文语法**：关键字、标准库、API 全部中文命名
+
+---
+
+## 关于本项目
+
+本项目 **全部由 AI 开发**，包括编译器、运行时、标准库、GUI 框架、IDE 及所有配套工具，均通过 AI 编程助手生成。
+
+- **操作人**：仍然
+- **AI 工具**：Cursor + Claude
+- **项目阶段**：开发中
 
 ---
 
